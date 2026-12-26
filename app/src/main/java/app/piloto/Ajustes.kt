@@ -38,9 +38,14 @@ class Ajustes(context: Context) {
     val llavePc: String
         get() = prefs.getString("llave_pc", null) ?: cambiarLlavePc()
 
+    /** La dirección que tenía el teléfono cuando se envió la conexión al PC. */
+    var ipEnviada: String?
+        get() = prefs.getString("ip_enviada", null)
+        set(v) = prefs.edit().putString("ip_enviada", v).apply()
+
     fun cambiarLlavePc(): String {
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
-        return bytes.joinToString("") { "%02x".format(it) }.also { prefs.edit().putString("llave_pc", it).apply() }
+        return bytes.joinToString("") { "%02x".format(it) }.also { prefs.edit().putString("llave_pc", it).remove("ip_enviada").apply() }
     }
 
     var gastoMaximo: Double

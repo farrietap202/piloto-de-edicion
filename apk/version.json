@@ -1,8 +1,8 @@
 {
-  "codigo": 4,
-  "nombre": "0.4",
-  "archivo": "piloto-de-edicion-0.4.apk",
-  "bytes": 30733891,
-  "sha256": "baa087e726930fc8b52ec5a49349315581771f1a8bc72a7c4c17ea8d9321800a",
-  "novedades": "Elige vídeos desde la galería, se actualiza desde la app y admite CapCut Standard."
+  "codigo": 5,
+  "nombre": "0.5",
+  "archivo": "piloto-de-edicion-0.5.apk",
+  "bytes": 30738077,
+  "sha256": "6b1dced56111d6807dc8ac6264859cc95b649786d6e4b42cae31e66cddd6732a",
+  "novedades": "El PC empieza solo al tocar Editar, pedir un cambio o Exportar. Después de actualizar, envía una vez la conexión al PC y pégala en PowerShell."
 }

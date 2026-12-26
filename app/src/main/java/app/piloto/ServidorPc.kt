@@ -1,5 +1,6 @@
 package app.piloto
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -15,6 +16,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Modo con PC: un servidor MCP al que se conecta el programa oficial Claude Code, donde la persona ha
@@ -26,6 +28,8 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
     @Volatile private var servidor: ServerSocket? = null
     private lateinit var encargo: JSONArray
     private var abierto = false
+    private val id = UUID.randomUUID().toString()
+    private var recogido = false
 
     override fun cortar() { servidor?.close() }
 
@@ -41,11 +45,17 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
                 throw FalloVisible("No pude abrir la conexión para el PC: ${e.message}")
             }
             servidor = srv
-            Estado.anotar("Esperando a Claude en tu PC")
+            Estado.anotar("Esperando a tu PC")
             var ultimo = System.currentTimeMillis()
+            val inicio = ultimo
+            var avisado = false
             while (true) {
                 s.comprobar()
                 if (System.currentTimeMillis() - ultimo > ESPERA_MS) throw FalloVisible("Claude no se ha comunicado desde el PC en ${ESPERA_MS / 60000} minutos.")
+                if (!avisado && !recogido && !abierto && System.currentTimeMillis() - inicio > SIN_PC_MS) {
+                    avisado = true
+                    Estado.anotar("Tu PC no responde. Comprueba que está encendido, en la misma Wi-Fi y con la ventana Piloto abierta. Si has cambiado de red, vuelve a enviarle la conexión.")
+                }
                 val cliente = try {
                     srv.accept()
                 } catch (e: SocketTimeoutException) {
@@ -71,6 +81,17 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             if (!llaveCorrecta(p.cabeceras["authorization"])) { responder(c, 401, null); return false to null }
             // Una página web no puede hablar con el teléfono aunque conociera la llave.
             if (p.cabeceras.containsKey("origin")) { responder(c, 403, null); return false to null }
+            if (p.ruta == "/encargo") {
+                if (!recogido) { recogido = true; Estado.anotar("Tu PC ha recibido el encargo") }
+                responder(c, 200, JSONObject().put("id", id).put("modelo", ajustes.modo.alias))
+                return false to null // Preguntar no cuenta como trabajar.
+            }
+            if (p.ruta == "/fin") {
+                responder(c, 200, JSONObject())
+                val aviso = try { JSONObject(p.cuerpo) } catch (e: JSONException) { return true to null }
+                if (aviso.optString("id") != id) return true to null
+                throw FalloVisible("Claude se paró en el PC antes de terminar. ${aviso.optString("texto").take(500)}".trim())
+            }
             if (p.ruta != "/mcp") { responder(c, 404, null); return true to null }
             if (p.metodo != "POST") { responder(c, 405, null); return true to null }
             val m = try { JSONObject(p.cuerpo) } catch (e: JSONException) { responder(c, 400, null); return true to null }
@@ -128,7 +149,7 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             .put("protocolVersion", if (pedida in VERSIONES) pedida else VERSIONES.first())
             .put("capabilities", JSONObject().put("tools", JSONObject()))
             .put("serverInfo", JSONObject().put("name", "piloto").put("version", BuildConfig.VERSION_NAME))
-            .put("instructions", "Maneja CapCut en el teléfono de la persona para editar sus vídeos. Empieza por $ENCARGO, que trae las normas y el material, y sigue hasta que terminar confirme el trabajo.")
+            .put("instructions", "Maneja CapCut en el teléfono de la persona para editar sus vídeos. Empieza por $ENCARGO, que trae las normas y el material, y sigue hasta que terminar confirme el trabajo. Si el teléfono deja de responder, la persona lo ha detenido: no insistas y acaba.")
     }
 
     private fun herramientas(): JSONArray {
@@ -223,6 +244,7 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
         const val PUERTO = 8765
         private const val ENCARGO = "ver_encargo"
         private const val ESPERA_MS = 20 * 60_000L
+        private const val SIN_PC_MS = 40_000L
         private const val MAX_CUERPO = 1 shl 20
         private val VERSIONES = listOf("2025-06-18", "2025-11-25", "2025-03-26")
 
@@ -232,13 +254,29 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             .flatMap { it.inetAddresses.asSequence() }
             .filterIsInstance<Inet4Address>().firstOrNull { it.isSiteLocalAddress }?.hostAddress
 
-        /** Se escribe una vez en el PC, o cuando cambia la dirección del teléfono. */
-        fun ordenConectar(a: Ajustes, ip: String) =
-            "claude mcp remove piloto --scope user\n" +
-                "claude mcp add --transport http --scope user piloto http://$ip:$PUERTO/mcp --header \"Authorization: Bearer ${a.llavePc}\""
+        /**
+         * Lo que se pega una vez en PowerShell, o cuando cambia la dirección del teléfono. Guarda la conexión y el guion
+         * que espera los encargos, hace que arranque con Windows y lo pone en marcha.
+         */
+        fun ordenConectar(c: Context, a: Ajustes, ip: String): String {
+            val guion = c.assets.open("pc/piloto.ps1").use { it.readBytes().toString(Charsets.UTF_8) }
+            return instalador(guion, conexion(ip, a.llavePc))
+        }
 
-        /** Se escribe en cada edición, cambio o exportación. */
-        fun ordenEditar(a: Ajustes) =
-            "claude \"Haz el encargo que hay en mi teléfono con piloto\" --model ${a.modo.alias} --allowedTools mcp__piloto"
+        internal fun conexion(ip: String, llave: String) =
+            """{"mcpServers":{"piloto":{"type":"http","url":"http://$ip:$PUERTO/mcp","headers":{"Authorization":"Bearer $llave"}}}}"""
+
+        internal fun instalador(guion: String, conexion: String) = listOf(
+            "\$carpeta = Join-Path \$env:LOCALAPPDATA 'Piloto'",
+            "New-Item -ItemType Directory -Force -Path \$carpeta | Out-Null",
+            "Set-Content -Encoding ASCII -Path (Join-Path \$carpeta 'conexion.json') -Value '$conexion'",
+            "Set-Content -Encoding UTF8 -Path (Join-Path \$carpeta 'piloto.ps1') -Value @'",
+            guion.trim(),
+            "'@",
+            "\$inicio = Join-Path ([Environment]::GetFolderPath('Startup')) 'piloto.cmd'",
+            "Set-Content -Encoding ASCII -Path \$inicio -Value '@start \"Piloto\" /min powershell -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\Piloto\\piloto.ps1\"'",
+            "Start-Process \$inicio",
+            "",
+        ).joinToString("\n")
     }
 }

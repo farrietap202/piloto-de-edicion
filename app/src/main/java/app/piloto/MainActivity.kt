@@ -133,6 +133,16 @@ class MainActivity : Activity() {
         poner(texto("Piloto de edición", 26f, CLARO).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }, 0)
         poner(texto("Elige los vídeos, di qué quieres y CapCut se maneja solo.", 15f, GRIS), 4)
 
+        estado = texto("", 15f, CLARO).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fondo(PANEL, 12)
+        }
+        poner(estado, 16)
+        ver = boton("Ver el vídeo", false) { abrirResultado() }
+        poner(ver, 8)
+        registro = boton("Compartir registro", false) { compartirRegistro() }
+        poner(registro, 8)
+
         actualizar = crearSeccionActualizar()
         poner(actualizar, 20)
 
@@ -186,15 +196,6 @@ class MainActivity : Activity() {
         }
         poner(editar, 12)
 
-        estado = texto("", 15f, CLARO).apply {
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = fondo(PANEL, 12)
-        }
-        poner(estado, 16)
-        ver = boton("Ver el vídeo", false) { abrirResultado() }
-        poner(ver, 8)
-        registro = boton("Compartir registro", false) { compartirRegistro() }
-        poner(registro, 8)
         poner(texto("Versión ${BuildConfig.VERSION_NAME} · Buscar actualizaciones", 14f, GRIS).apply {
             minHeight = dp(48)
             gravity = Gravity.CENTER
@@ -324,18 +325,25 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, dp(8), 0, dp(4)) })
         val ip = ServidorPc.direccion()
         if (ip == null) {
-            ordenes.addView(texto("Conecta el teléfono a la Wi-Fi para ver las órdenes.", 14f, AMBAR))
+            ordenes.addView(texto("Conecta el teléfono a la Wi-Fi para enviar la conexión.", 14f, AMBAR))
             return
         }
-        orden("1. Solo la primera vez, o si cambia la red", "Enviar al PC la conexión", ServidorPc.ordenConectar(ajustes, ip))
-        orden("2. En cada edición, cambio o exportación, cuando la app diga que espera al PC", "Enviar al PC la orden de trabajar", ServidorPc.ordenEditar(ajustes))
+        val enviada = ajustes.ipEnviada
+        ordenes.addView(texto(
+            when (enviada) {
+                null -> "Falta conectar el PC. Envíate la conexión y pégala en PowerShell, en el PC. Solo se hace una vez."
+                ip -> "Al tocar Editar, pedir un cambio o Exportar, el PC empieza solo."
+                else -> "El teléfono tiene otra dirección. Si el PC no responde, vuelve a enviarle la conexión."
+            },
+            14f, if (enviada == ip) CLARO else AMBAR,
+        ).apply { setPadding(0, dp(6), 0, dp(8)) })
+        ordenes.addView(boton("Enviar al PC la conexión", false) { enviarConexion(ip) }, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun orden(paso: String, accion: String, contenido: String) {
-        ordenes.addView(texto(paso, 14f, CLARO).apply { setPadding(0, dp(10), 0, dp(6)) })
-        ordenes.addView(boton(accion, false) {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, contenido), accion))
-        }, LinearLayout.LayoutParams(-1, -2))
+    private fun enviarConexion(ip: String) {
+        val orden = ServidorPc.ordenConectar(this, ajustes, ip)
+        ajustes.ipEnviada = ip
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, orden), "Enviar al PC la conexión"))
     }
 
     private fun opcion(fila: LinearLayout, nombre: String, detalle: String, elegida: Boolean, marcha: Boolean, accion: () -> Unit) {

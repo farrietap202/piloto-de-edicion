@@ -2,7 +2,7 @@
 
 App de Android que edita vídeos sola manejando la app CapCut del teléfono. Claude estudia tus vídeos, decide el montaje, toca la pantalla de CapCut y deja el proyecto listo para que lo revises. Solo exporta cuando se lo pides.
 
-**Descarga:** [`apk/piloto-de-edicion-0.4.apk`](apk/piloto-de-edicion-0.4.apk)
+**Descarga:** [`apk/piloto-de-edicion-0.5.apk`](apk/piloto-de-edicion-0.5.apk)
 
 > **Estado:** probada en un Android 12 emulado con un CapCut simulado. Falta probarla con el CapCut real.
 
@@ -18,7 +18,7 @@ La app no pide tu cuenta de Claude porque [Anthropic no permite](https://code.cl
 ## Instalar
 
 1. Abre CapCut a mano una vez y acepta sus condiciones.
-2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.4.apk`.
+2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.5.apk`.
    Si tenías una versión anterior, se actualiza encima.
 3. En la app, completa los puntos marcados con ○:
    - **Servicio de accesibilidad.** Si aparece «Ajuste restringido», abre la ficha de la app, toca los tres puntos y elige «Permitir ajustes restringidos». Con la Protección avanzada de Android 17 activada no funciona.
@@ -37,11 +37,21 @@ Desde la 0.4 no hace falta volver a descargar el APK a mano. Al abrirse, la app 
 
 El teléfono y el PC deben estar en la misma Wi-Fi, y que sea de confianza: la conexión entre ambos no va cifrada.
 
-1. Instala Claude Code en el PC, ábrelo una vez e inicia sesión con tu cuenta.
-2. En la app, toca **Enviar al PC la conexión**, mándate el texto y pégalo en la terminal del PC. Solo se hace una vez, o si cambia la dirección del teléfono. La primera línea puede avisar de que no había nada que borrar.
-3. En cada edición, cambio o exportación: tócalo en la app, espera a «Esperando a Claude en tu PC» y pega en la terminal la orden de **Enviar al PC la orden de trabajar**.
+1. Instala Claude Code en el PC con Windows, ábrelo una vez e inicia sesión con tu cuenta.
+2. En la app, toca **Enviar al PC la conexión** y mándate el texto. En el PC, abre **PowerShell**, pega el texto y pulsa Intro. Se abre una ventana llamada **Piloto**, minimizada.
+3. Ya está. Cada vez que toques **Editar con CapCut**, pidas un cambio o toques **Exportar el vídeo**, el PC empieza solo.
 
-La orden de conexión contiene la llave de tu teléfono; no la compartas. Se cambia en «Más opciones».
+Repite el paso 2 solo si cambias de red o cambia la dirección del teléfono. El texto contiene la llave de tu teléfono; no lo compartas. Se cambia en «Más opciones».
+
+Qué deja en el PC:
+
+- La ventana **Piloto**, que pregunta al teléfono cada pocos segundos si hay un encargo. Mientras espera no usa Claude. Si la cierras o el PC se suspende, no empieza nada.
+- Un acceso en la carpeta de Inicio, para que se abra sola al encender Windows. Para quitarlo, pulsa Windows + R, escribe `shell:startup`, borra `piloto.cmd` y cierra la ventana.
+- La carpeta `%LOCALAPPDATA%\Piloto`, con el [guion](app/src/main/assets/pc/piloto.ps1) y la conexión.
+
+El guion arranca `claude -p`, el modo sin ventana de Claude Code, con tu sesión, y [cuenta en los límites de tu plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan). Solo puede usar las herramientas del teléfono, no los archivos ni las órdenes del PC.
+
+En Mac o Linux no hay arranque automático: añade el servidor MCP con los datos de ese texto y, en cada encargo, ejecuta `claude "Haz el encargo que hay en mi teléfono con piloto" --allowedTools mcp__piloto`.
 
 ## Modos de consumo
 
