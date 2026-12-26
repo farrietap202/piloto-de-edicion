@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Piloto de edición</string>
+    <string name="servicio_descripcion">Permite que Piloto de edición toque la pantalla y lea lo que muestra CapCut para editar tus vídeos por ti. Solo actúa mientras hay una edición en marcha que tú has iniciado, y solo dentro de CapCut y de los avisos de permisos del sistema. Durante la edición, las capturas de CapCut se envían a Claude con tu suscripción, a través de tu PC, o con tu clave de API.</string>
+</resources>
