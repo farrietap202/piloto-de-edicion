@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Preferencias. La clave de API se guarda cifrada con una llave del Android Keystore. */
+/** Preferencias. Las claves se guardan cifradas con una llave del Android Keystore. */
 class Ajustes(context: Context) {
     private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
@@ -19,10 +19,11 @@ class Ajustes(context: Context) {
         get() = Subtitulos.entries.firstOrNull { it.name == prefs.getString("subtitulos", null) } ?: Subtitulos.AUTO
         set(v) = prefs.edit().putString("subtitulos", v.name).apply()
 
-    /** La persona dice que tiene CapCut Pro. Claude lo comprueba igualmente antes de usarlo. */
-    var pro: Boolean
-        get() = prefs.getBoolean("pro", false)
-        set(v) = prefs.edit().putBoolean("pro", v).apply()
+    /** El plan de CapCut que dice tener la persona. Claude lo comprueba igualmente antes de usarlo. */
+    var plan: Plan
+        get() = Plan.entries.firstOrNull { it.name == prefs.getString("plan", null) }
+            ?: if (prefs.getBoolean("pro", false)) Plan.PRO else Plan.GRATIS // "pro" es de la versión 0.3
+        set(v) = prefs.edit().putString("plan", v.name).apply()
 
     var modo: Modo
         get() = Modo.entries.firstOrNull { it.name == prefs.getString("modo", null) } ?: Modo.MEDIO
@@ -50,28 +51,38 @@ class Ajustes(context: Context) {
         get() = prefs.getString("instrucciones", "")!!
         set(v) = prefs.edit().putString("instrucciones", v).apply()
 
+    /** Clave de la API de Claude. */
     var clave: String?
-        get() {
-            val guardada = prefs.getString("clave", null) ?: return null
-            return try {
-                val datos = Base64.decode(guardada, Base64.NO_WRAP)
-                val cifrador = Cipher.getInstance(CIFRADO)
-                cifrador.init(Cipher.DECRYPT_MODE, llave(), GCMParameterSpec(128, datos, 0, IV))
-                String(cifrador.doFinal(datos, IV, datos.size - IV), Charsets.UTF_8)
-            } catch (e: Exception) {
-                null // La llave del Keystore ya no existe: hay que volver a escribir la clave.
-            }
-        }
-        set(v) {
-            if (v.isNullOrBlank()) {
-                prefs.edit().remove("clave").apply()
-                return
-            }
+        get() = descifrar("clave")
+        set(v) = cifrar("clave", v)
+
+    /** Llave de solo lectura del repositorio, si es privado. Sirve para buscar versiones nuevas. */
+    var llaveGithub: String?
+        get() = descifrar("llave_github")
+        set(v) = cifrar("llave_github", v)
+
+    private fun descifrar(nombre: String): String? {
+        val guardada = prefs.getString(nombre, null) ?: return null
+        return try {
+            val datos = Base64.decode(guardada, Base64.NO_WRAP)
             val cifrador = Cipher.getInstance(CIFRADO)
-            cifrador.init(Cipher.ENCRYPT_MODE, llave())
-            val datos = cifrador.iv + cifrador.doFinal(v.toByteArray())
-            prefs.edit().putString("clave", Base64.encodeToString(datos, Base64.NO_WRAP)).apply()
+            cifrador.init(Cipher.DECRYPT_MODE, llave(), GCMParameterSpec(128, datos, 0, IV))
+            String(cifrador.doFinal(datos, IV, datos.size - IV), Charsets.UTF_8)
+        } catch (e: Exception) {
+            null // La llave del Keystore ya no existe: hay que volver a escribirla.
         }
+    }
+
+    private fun cifrar(nombre: String, v: String?) {
+        if (v.isNullOrBlank()) {
+            prefs.edit().remove(nombre).apply()
+            return
+        }
+        val cifrador = Cipher.getInstance(CIFRADO)
+        cifrador.init(Cipher.ENCRYPT_MODE, llave())
+        val datos = cifrador.iv + cifrador.doFinal(v.toByteArray())
+        prefs.edit().putString(nombre, Base64.encodeToString(datos, Base64.NO_WRAP)).apply()
+    }
 
     private fun llave(): SecretKey {
         val almacen = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -91,6 +102,12 @@ class Ajustes(context: Context) {
         const val CIFRADO = "AES/GCM/NoPadding"
         const val IV = 12
     }
+}
+
+enum class Plan(val etiqueta: String, val detalle: String) {
+    GRATIS("Gratis", "Sin pagar"),
+    STANDARD("Standard", "Plan móvil"),
+    PRO("Pro", "Todo"),
 }
 
 /** Modo de consumo: cada uno es un modelo de Claude. Precios de la API en USD por millón de tokens. */

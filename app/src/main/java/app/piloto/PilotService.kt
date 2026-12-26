@@ -87,7 +87,7 @@ class PilotService : AccessibilityService() {
         }
         hilo = thread(name = "piloto") {
             try {
-                val editor = Editor(this, pedido, ajustes.pro)
+                val editor = Editor(this, pedido, ajustes.plan)
                 val c = if (ajustes.conPc) ServidorPc(this, editor, ajustes) else Agente(this, editor, ajustes)
                 conductor = c
                 val hecho = c.trabajar()

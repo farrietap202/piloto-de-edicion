@@ -2,7 +2,7 @@
 
 App de Android que edita vídeos sola manejando la app CapCut del teléfono. Claude estudia tus vídeos, decide el montaje, toca la pantalla de CapCut y deja el proyecto listo para que lo revises. Solo exporta cuando se lo pides.
 
-**Descarga:** [`apk/piloto-de-edicion-0.3.apk`](apk/piloto-de-edicion-0.3.apk)
+**Descarga:** [`apk/piloto-de-edicion-0.4.apk`](apk/piloto-de-edicion-0.4.apk)
 
 > **Estado:** probada en un Android 12 emulado con un CapCut simulado. Falta probarla con el CapCut real.
 
@@ -18,12 +18,20 @@ La app no pide tu cuenta de Claude porque [Anthropic no permite](https://code.cl
 ## Instalar
 
 1. Abre CapCut a mano una vez y acepta sus condiciones.
-2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.3.apk`.
+2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.4.apk`.
    Si tenías una versión anterior, se actualiza encima.
 3. En la app, completa los puntos marcados con ○:
    - **Servicio de accesibilidad.** Si aparece «Ajuste restringido», abre la ficha de la app, toca los tres puntos y elige «Permitir ajustes restringidos». Con la Protección avanzada de Android 17 activada no funciona.
    - **Acceso a los vídeos.** Elige «Permitir todo».
    - **Entender lo que se dice.** Descarga una sola vez el modelo de voz (102 MB). Es opcional, pero sin él la app solo distingue voz, música y silencios.
+
+## Actualizar
+
+Desde la 0.4 no hace falta volver a descargar el APK a mano. Al abrirse, la app mira si hay una versión nueva en este repositorio y muestra arriba el botón **Actualizar**. También puedes tocar **Buscar actualizaciones**, al final de la pantalla.
+
+- La primera vez, Android te pide permitir que Piloto de edición instale apps. Actívalo y vuelve a tocar **Actualizar**.
+- Android puede pedirte confirmación. La app se cierra al actualizarse; vuelve a abrirla.
+- Si el repositorio es privado, la app te pide una llave de GitHub de solo lectura.
 
 ## Usar tu suscripción (con PC)
 
@@ -45,7 +53,7 @@ La orden de conexión contiene la llave de tu teléfono; no la compartas. Se cam
 
 ## Editar, revisar y exportar
 
-1. Elige los vídeos, escribe lo que quieras (o nada) y toca **Editar con CapCut**.
+1. Toca **Elegir de la galería** y marca los vídeos. Con **Abrir Fotos u otra app** usas Google Fotos, la galería de tu teléfono o el explorador de archivos. Escribe lo que quieras (o nada) y toca **Editar con CapCut**.
 2. Cuando acaba, el proyecto queda abierto en CapCut sin exportar. Míralo ahí y toca lo que quieras a mano. El aviso de arriba se cierra con la ✕.
 3. Vuelve a Piloto de edición para:
    - **Pedir este cambio:** escribe qué cambiar y lo hace sobre el mismo proyecto, las veces que quieras.
@@ -60,7 +68,7 @@ La app recuerda solo el último proyecto y lo busca como el más reciente de Cap
 - **Sin instrucciones:** estudia lo que se ve y lo que se oye, deduce qué tipo de vídeo es y decide formato, cortes, textos, música y color.
 - **Oye tus vídeos:** transcribe lo que se dice con el segundo de cada palabra, y detecta silencios, sonidos (música, risas, aplausos…), el pulso de la música y los momentos más fuertes. Entiende español, inglés, francés, alemán, italiano, polaco, croata, ruso, ucraniano y bielorruso.
 - **Subtítulos:** automáticos si alguien habla, siempre o nunca.
-- **CapCut Pro:** si marcas que lo tienes, comprueba que la suscripción está activa y usa también esas funciones. Si no puede confirmarlo, sigue con las gratuitas y te lo dice. Nunca compra ni empieza pruebas.
+- **Tu plan de CapCut:** elige Gratis, Standard o Pro. Con uno de pago, comprueba en CapCut que está activo y usa lo que incluye. Si no puede confirmarlo, sigue con lo gratuito y te lo dice. Nunca compra ni empieza pruebas.
 - Puede usar cualquier función que aparezca en la pantalla de CapCut.
 - **Detener** lo para en cualquier momento.
 
@@ -89,3 +97,5 @@ Las pruebas de audio se ejecutan con `./gradlew :app:testDebugUnitTest`.
 - Modelo de voz [FastConformer multilingüe de NVIDIA NeMo](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_multilingual_fastconformer_hybrid_large_pc), con las condiciones de NVIDIA NGC, en la conversión de sherpa-onnx. Se descarga aparte.
 - Detección de voz [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) y de sonidos [CED](https://huggingface.co/mispeech/ced-tiny). La ficha de los modelos CED indica Apache 2.0 y el código de su repositorio es GPL 3.0; revísalo antes de distribuir la app.
 - Apache Commons Compress (Apache 2.0).
+
+Para publicar una versión: sube `versionCode`, deja el APK firmado en `apk/` y actualiza `apk/version.json` con su tamaño y su SHA-256 en el mismo commit. Tiene que llevar siempre la misma firma.

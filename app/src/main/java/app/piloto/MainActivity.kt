@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -12,6 +13,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
@@ -33,12 +35,15 @@ class MainActivity : Activity() {
     private lateinit var lista: TextView
     private lateinit var encargo: EditText
     private lateinit var cambio: EditText
+    private lateinit var actualizar: LinearLayout
+    private lateinit var novedades: TextView
+    private lateinit var botonActualizar: Button
     private lateinit var seccionProyecto: LinearLayout
     private lateinit var tituloProyecto: TextView
     private lateinit var resumenProyecto: TextView
     private lateinit var alternarSubtitulos: Button
     private lateinit var subtitulos: LinearLayout
-    private lateinit var pro: LinearLayout
+    private lateinit var planes: LinearLayout
     private lateinit var opciones: TextView
     private lateinit var modos: LinearLayout
     private lateinit var conexiones: LinearLayout
@@ -71,6 +76,7 @@ class MainActivity : Activity() {
         super.onResume()
         Estado.escuchar(refrescar)
         PilotService.instancia?.quitarAviso()
+        Actualizacion.buscarSiToca(this)
         pintar()
     }
 
@@ -94,7 +100,7 @@ class MainActivity : Activity() {
     private fun usar(nuevos: List<Uri>) {
         if (nuevos.isEmpty()) return
         videos.clear()
-        videos.addAll(nuevos.take(MAX_VIDEOS))
+        videos.addAll(nuevos.take(MAX_VIDEOS).map(::original))
         if (nuevos.size > MAX_VIDEOS) avisar("Uso solo los primeros $MAX_VIDEOS vídeos.")
         pintar()
     }
@@ -127,6 +133,9 @@ class MainActivity : Activity() {
         poner(texto("Piloto de edición", 26f, CLARO).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }, 0)
         poner(texto("Elige los vídeos, di qué quieres y CapCut se maneja solo.", 15f, GRIS), 4)
 
+        actualizar = crearSeccionActualizar()
+        poner(actualizar, 20)
+
         seccionProyecto = crearSeccionProyecto()
         poner(seccionProyecto, 20)
 
@@ -136,7 +145,8 @@ class MainActivity : Activity() {
         poner(titulo("Vídeo nuevo"), 24)
         lista = texto("", 14f, GRIS)
         poner(lista, 4)
-        poner(boton("Elegir vídeos", false) { elegir() }, 8)
+        poner(boton("Elegir de la galería", false) { elegir() }, 8)
+        poner(boton("Abrir Fotos u otra app", false) { elegirEnOtraApp() }, 8)
 
         poner(titulo("Qué quieres (opcional)"), 24)
         poner(texto("Si lo dejas vacío, Claude estudia tus vídeos y decide el montaje.", 14f, GRIS), 4)
@@ -148,9 +158,9 @@ class MainActivity : Activity() {
         subtitulos = LinearLayout(this)
         poner(subtitulos, 8)
 
-        poner(titulo("CapCut Pro"), 24)
-        pro = LinearLayout(this)
-        poner(pro, 8)
+        poner(titulo("Tu plan de CapCut"), 24)
+        planes = LinearLayout(this)
+        poner(planes, 8)
 
         poner(titulo("Modo de consumo"), 24)
         modos = LinearLayout(this)
@@ -185,8 +195,23 @@ class MainActivity : Activity() {
         poner(ver, 8)
         registro = boton("Compartir registro", false) { compartirRegistro() }
         poner(registro, 8)
+        poner(texto("Versión ${BuildConfig.VERSION_NAME} · Buscar actualizaciones", 14f, GRIS).apply {
+            minHeight = dp(48)
+            gravity = Gravity.CENTER
+            setOnClickListener { buscarVersion() }
+        }, 16)
 
         return ScrollView(this).apply { isFillViewport = true; addView(col) }
+    }
+
+    private fun crearSeccionActualizar() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = fondo(PANEL, 14)
+        novedades = texto("", 15f, CLARO)
+        addView(novedades)
+        botonActualizar = boton("", true) { actualizarApp() }
+        addView(botonActualizar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
     /** El proyecto que espera en CapCut: verlo, pedir cambios o exportarlo. */
@@ -227,6 +252,12 @@ class MainActivity : Activity() {
     }
 
     private fun pintar() {
+        val nueva = Actualizacion.disponible
+        actualizar.visibility = if (nueva == null) View.GONE else View.VISIBLE
+        if (nueva != null) {
+            novedades.text = listOf("Hay una versión nueva: ${nueva.nombre}", nueva.novedades).filter { it.isNotBlank() }.joinToString("\n")
+            botonActualizar.text = Actualizacion.progreso?.let { "Descargando… $it %" } ?: "Actualizar"
+        }
         requisitos.removeAllViews()
         requisito(
             PilotService.paqueteCapCut(this) != null, "CapCut instalado",
@@ -275,9 +306,8 @@ class MainActivity : Activity() {
     private fun pintarModos(marcha: Boolean) {
         subtitulos.removeAllViews()
         for (o in Subtitulos.entries) opcion(subtitulos, o.etiqueta, o.detalle, ajustes.subtitulos == o, marcha) { ajustes.subtitulos = o }
-        pro.removeAllViews()
-        opcion(pro, "No tengo", "Solo lo gratuito", !ajustes.pro, marcha) { ajustes.pro = false }
-        opcion(pro, "Tengo Pro", "Usa también lo de pago", ajustes.pro, marcha) { ajustes.pro = true }
+        planes.removeAllViews()
+        for (p in Plan.entries) opcion(planes, p.etiqueta, p.detalle, ajustes.plan == p, marcha) { ajustes.plan = p }
 
         modos.removeAllViews()
         for (modo in Modo.entries) {
@@ -365,6 +395,7 @@ class MainActivity : Activity() {
             checkSelfPermission(permiso()) != PackageManager.PERMISSION_GRANTED -> "Da acceso a los vídeos."
             !ajustes.conPc && ajustes.clave == null -> "Escribe tu clave de API."
             ajustes.conPc && ServidorPc.direccion() == null -> "Conecta el teléfono a la Wi-Fi."
+            Actualizacion.progreso != null -> "Espera a que acabe la actualización."
             Voz.progreso != null -> "Espera a que acabe la descarga de voz."
             else -> null
         }
@@ -404,10 +435,81 @@ class MainActivity : Activity() {
         Voz.descargar(this) { fallo -> if (fallo != null) runOnUiThread { avisar(fallo) } }
     }
 
+    /** El selector de Android, con la misma cuadrícula y álbumes que la galería. Si no está, abre la app de galería. */
     private fun elegir() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("video/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        @Suppress("DEPRECATION") startActivityForResult(i, ELEGIR)
+        val opciones = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= 33) opciones += Intent(MediaStore.ACTION_PICK_IMAGES).setType("video/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MAX_VIDEOS)
+        // Android 11 y 12 lo reciben con las actualizaciones del sistema o de Google Play.
+        else opciones += listOf(
+            Intent("android.provider.action.PICK_IMAGES").setType("video/*").putExtra("android.provider.extra.PICK_IMAGES_MAX", MAX_VIDEOS),
+            Intent("androidx.activity.result.contract.action.PICK_IMAGES").setType("video/*")
+                .putExtra("androidx.activity.result.contract.extra.PICK_IMAGES_MAX", MAX_VIDEOS),
+        )
+        if (Build.VERSION.SDK_INT >= 35) opciones[0].putExtra(MediaStore.EXTRA_PICK_IMAGES_IN_ORDER, true)
+        opciones += deGaleria()
+        opciones += deArchivos()
+        abrirSelector(opciones)
+    }
+
+    /** Google Fotos, la galería del fabricante o el explorador de archivos, a elección de la persona. */
+    private fun elegirEnOtraApp() {
+        val menu = Intent.createChooser(deGaleria(), "Elegir vídeos con").putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(deArchivos()))
+        abrirSelector(listOf(menu))
+    }
+
+    private fun deGaleria() = Intent(Intent.ACTION_PICK).setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video/*")
+        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+
+    private fun deArchivos() = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("video/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+
+    @Suppress("DEPRECATION")
+    private fun abrirSelector(opciones: List<Intent>) {
+        for (i in opciones) try {
+            startActivityForResult(i, ELEGIR)
+            return
+        } catch (e: ActivityNotFoundException) {
+            continue
+        }
+        avisar("No encontré ninguna app para elegir vídeos.")
+    }
+
+    private fun actualizarApp() {
+        val v = Actualizacion.disponible ?: return
+        if (Estado.fase == Fase.EN_MARCHA) return avisar("Espera a que acabe la edición.")
+        // Sin este permiso, Android rechazaría la instalación después de descargarla.
+        if (!packageManager.canRequestPackageInstalls()) {
+            avisar("Permite que Piloto de edición instale apps y vuelve a tocar Actualizar.")
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", packageName, null)))
+                return
+            } catch (e: ActivityNotFoundException) {
+                // Lo pedirá el instalador.
+            }
+        }
+        Actualizacion.instalar(this, v) { fallo -> runOnUiThread { avisar(fallo) } }
+    }
+
+    private fun buscarVersion() {
+        Actualizacion.buscar(this) { fallo ->
+            runOnUiThread {
+                when {
+                    isFinishing || isDestroyed -> Unit
+                    fallo is Actualizacion.SinAcceso -> pedirLlaveGithub(fallo.message!!)
+                    fallo != null -> avisar("No pude buscar: ${fallo.message}")
+                    Actualizacion.disponible == null -> avisar("Ya tienes la última versión.")
+                    else -> avisar("Hay una versión nueva. Está arriba del todo.")
+                }
+            }
+        }
+    }
+
+    private fun pedirLlaveGithub(motivo: String) {
+        pedirSecreto(
+            "Acceso a las versiones",
+            "No pude mirar: $motivo. Hazlo público o crea en GitHub una llave con acceso solo a ese repositorio y permiso Contents de solo lectura.",
+            "github_pat_…", "Crear llave", "https://github.com/settings/personal-access-tokens/new",
+        ) { ajustes.llaveGithub = it; buscarVersion() }
     }
 
     private fun instalarCapCut() {
@@ -431,21 +533,28 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun pedirClave() {
+    private fun pedirClave() = pedirSecreto(
+        "Clave de API de Claude",
+        "Créala en platform.claude.com. Se guarda cifrada en este teléfono y solo se envía a la API de Claude.",
+        if (ajustes.clave == null) "sk-ant-…" else "Ya hay una guardada; escribe otra para cambiarla",
+        "Crear clave", "https://platform.claude.com/settings/keys",
+    ) { ajustes.clave = it }
+
+    private fun pedirSecreto(titulo: String, explicacion: String, pista: String, crear: String, enlace: String, guardar: (String) -> Unit) {
         val campo = EditText(this).apply {
-            hint = if (ajustes.clave == null) "sk-ant-…" else "Ya hay una guardada; escribe otra para cambiarla"
+            hint = pista
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val caja = LinearLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(campo, LinearLayout.LayoutParams(-1, -2)) }
         AlertDialog.Builder(this)
-            .setTitle("Clave de API de Claude")
-            .setMessage("Créala en platform.claude.com. Se guarda cifrada en este teléfono y solo se envía a la API de Claude.")
+            .setTitle(titulo)
+            .setMessage(explicacion)
             .setView(caja)
             .setPositiveButton("Guardar") { _, _ ->
-                campo.text.toString().trim().takeIf { it.isNotEmpty() }?.let { ajustes.clave = it }
+                campo.text.toString().trim().takeIf { it.isNotEmpty() }?.let(guardar)
                 pintar()
             }
-            .setNeutralButton("Crear clave") { _, _ -> abrir(Uri.parse("https://platform.claude.com/settings/keys")) }
+            .setNeutralButton(crear) { _, _ -> abrir(Uri.parse(enlace)) }
             .show().window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -513,13 +622,27 @@ class MainActivity : Activity() {
         return activos.split(':').any { ComponentName.unflattenFromString(it) == yo }
     }
 
-    private fun nombre(u: Uri): String {
-        try {
-            contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) return it.getString(0) ?: "vídeo" }
+    private fun nombre(u: Uri): String = try {
+        contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: u.lastPathSegment ?: "vídeo"
+    } catch (e: SecurityException) {
+        "vídeo (vuelve a elegirlo)"
+    }
+
+    /**
+     * El selector de Android da una dirección temporal, sin el nombre del vídeo. Si está en el teléfono y hay permiso
+     * para verlo, se usa el original; los que solo están en la nube siguen con la del selector.
+     */
+    private fun original(u: Uri): Uri {
+        if (u.authority != MediaStore.AUTHORITY || "com.android.providers.media.photopicker" !in u.pathSegments) return u
+        val id = u.lastPathSegment?.toLongOrNull() ?: return u
+        val video = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+        val existe = try {
+            contentResolver.query(video, arrayOf(MediaStore.Video.Media._ID), null, null, null)?.use { it.moveToFirst() } == true
         } catch (e: SecurityException) {
-            return "vídeo (vuelve a elegirlo)"
+            false
         }
-        return u.lastPathSegment ?: "vídeo"
+        return if (existe) video else u
     }
 
     private companion object {
