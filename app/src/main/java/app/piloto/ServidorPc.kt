@@ -83,7 +83,7 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             if (p.cabeceras.containsKey("origin")) { responder(c, 403, null); return false to null }
             if (p.ruta == "/encargo") {
                 if (!recogido) { recogido = true; Estado.anotar("Tu PC ha recibido el encargo") }
-                responder(c, 200, JSONObject().put("id", id).put("modelo", ajustes.modo.alias))
+                responder(c, 200, JSONObject().put("id", id).put("modelo", ajustes.modo.alias).put("version", ajustes.modo.modelo).put("esfuerzo", ajustes.modo.esfuerzo))
                 return false to null // Preguntar no cuenta como trabajar.
             }
             if (p.ruta == "/fin") {
@@ -259,9 +259,13 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
          * que espera los encargos, hace que arranque con Windows y lo pone en marcha.
          */
         fun ordenConectar(c: Context, a: Ajustes, ip: String): String {
-            val guion = c.assets.open("pc/piloto.ps1").use { it.readBytes().toString(Charsets.UTF_8) }
-            return instalador(guion, conexion(ip, a.llavePc))
+            return instalador(guion(c), conexion(ip, a.llavePc))
         }
+
+        private fun guion(c: Context) = c.assets.open("pc/piloto.ps1").use { it.readBytes().toString(Charsets.UTF_8) }
+
+        /** Cambia cuando cambia el guion. */
+        fun huella(c: Context): String = MessageDigest.getInstance("SHA-256").digest(guion(c).toByteArray()).joinToString("") { "%02x".format(it) }
 
         internal fun conexion(ip: String, llave: String) =
             """{"mcpServers":{"piloto":{"type":"http","url":"http://$ip:$PUERTO/mcp","headers":{"Authorization":"Bearer $llave"}}}}"""

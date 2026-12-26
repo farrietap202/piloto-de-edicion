@@ -2,7 +2,7 @@
 
 App de Android que edita vídeos sola manejando la app CapCut del teléfono. Claude estudia tus vídeos, decide el montaje, toca la pantalla de CapCut y deja el proyecto listo para que lo revises. Solo exporta cuando se lo pides.
 
-**Descarga:** [`apk/piloto-de-edicion-0.5.apk`](apk/piloto-de-edicion-0.5.apk)
+**Descarga:** [`apk/piloto-de-edicion-0.6.apk`](apk/piloto-de-edicion-0.6.apk)
 
 > **Estado:** probada en un Android 12 emulado con un CapCut simulado. Falta probarla con el CapCut real.
 
@@ -18,7 +18,7 @@ La app no pide tu cuenta de Claude porque [Anthropic no permite](https://code.cl
 ## Instalar
 
 1. Abre CapCut a mano una vez y acepta sus condiciones.
-2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.5.apk`.
+2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.6.apk`.
    Si tenías una versión anterior, se actualiza encima.
 3. En la app, completa los puntos marcados con ○:
    - **Servicio de accesibilidad.** Si aparece «Ajuste restringido», abre la ficha de la app, toca los tres puntos y elige «Permitir ajustes restringidos». Con la Protección avanzada de Android 17 activada no funciona.
@@ -41,7 +41,7 @@ El teléfono y el PC deben estar en la misma Wi-Fi, y que sea de confianza: la c
 2. En la app, toca **Enviar al PC la conexión** y mándate el texto. En el PC, abre **PowerShell**, pega el texto y pulsa Intro. Se abre una ventana llamada **Piloto**, minimizada.
 3. Ya está. Cada vez que toques **Editar con CapCut**, pidas un cambio o toques **Exportar el vídeo**, el PC empieza solo.
 
-Repite el paso 2 solo si cambias de red o cambia la dirección del teléfono. El texto contiene la llave de tu teléfono; no lo compartas. Se cambia en «Más opciones».
+Repite el paso 2 si la app te lo pide después de actualizarse, si cambias de red o cambia la dirección del teléfono. El texto contiene la llave de tu teléfono; no lo compartas. Se cambia en «Más opciones».
 
 Qué deja en el PC:
 
@@ -61,6 +61,8 @@ En Mac o Linux no hay arranque automático: añade el servidor MCP con los datos
 | Medio | Sonnet 5.6 | Uso normal |
 | Alto | Opus 5.6 | Ediciones largas o delicadas |
 
+La ventana **Piloto** del PC muestra al acabar qué modelo se usó de verdad. Si tu plan no incluye el elegido, la app te avisa en vez de cambiarlo por otro.
+
 ## Editar, revisar y exportar
 
 1. Toca **Elegir de la galería** y marca los vídeos. Con **Abrir Fotos u otra app** usas Google Fotos, la galería de tu teléfono o el explorador de archivos. Escribe lo que quieras (o nada) y toca **Editar con CapCut**.
@@ -77,6 +79,8 @@ La app recuerda solo el último proyecto y lo busca como el más reciente de Cap
 - **Con instrucciones:** haz tu pedido con tus palabras o pega un enlace a una plantilla de CapCut.
 - **Sin instrucciones:** estudia lo que se ve y lo que se oye, deduce qué tipo de vídeo es y decide formato, cortes, textos, música y color.
 - **Oye tus vídeos:** transcribe lo que se dice con el segundo de cada palabra, y detecta silencios, sonidos (música, risas, aplausos…), el pulso de la música y los momentos más fuertes. Entiende español, inglés, francés, alemán, italiano, polaco, croata, ruso, ucraniano y bielorruso.
+- **Edita según el tipo de vídeo:** persona hablando, comida, viaje, producto, deporte, evento, mascotas, videojuego… Cada uno lleva su ritmo, color, textos y música, y al final repasa el montaje entero.
+- **No se repite:** recuerda la música y el estilo de las últimas 15 ediciones para no volver a usar la misma canción. También recuerda cómo es tu CapCut. Se borra en «Más opciones».
 - **Subtítulos:** automáticos si alguien habla, siempre o nunca.
 - **Tu plan de CapCut:** elige Gratis, Standard o Pro. Con uno de pago, comprueba en CapCut que está activo y usa lo que incluye. Si no puede confirmarlo, sigue con lo gratuito y te lo dice. Nunca compra ni empieza pruebas.
 - Puede usar cualquier función que aparezca en la pantalla de CapCut.

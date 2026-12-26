@@ -43,6 +43,11 @@ class Ajustes(context: Context) {
         get() = prefs.getString("ip_enviada", null)
         set(v) = prefs.edit().putString("ip_enviada", v).apply()
 
+    /** El guion que se envió al PC, para avisar cuando la app trae otro. */
+    var guionEnviado: String?
+        get() = prefs.getString("guion_enviado", null)
+        set(v) = prefs.edit().putString("guion_enviado", v).apply()
+
     fun cambiarLlavePc(): String {
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         return bytes.joinToString("") { "%02x".format(it) }.also { prefs.edit().putString("llave_pc", it).remove("ip_enviada").apply() }
@@ -117,13 +122,13 @@ enum class Plan(val etiqueta: String, val detalle: String) {
 
 /** Modo de consumo: cada uno es un modelo de Claude. Precios de la API en USD por millón de tokens. */
 enum class Modo(
-    val etiqueta: String, val nombreModelo: String, val modelo: String, val alias: String,
+    val etiqueta: String, val nombreModelo: String, val modelo: String, val alias: String, val esfuerzo: String,
     private val entrada: Double, private val salida: Double,
     private val escrituraCache: Double, private val lecturaCache: Double,
 ) {
-    BAJO("Bajo", "Haiku 5.5", "claude-haiku-5-5", "haiku", 0.10, 0.50, 0.125, 0.01),
-    MEDIO("Medio", "Sonnet 5.6", "claude-sonnet-5-6", "sonnet", 2.0, 10.0, 2.5, 0.10),
-    ALTO("Alto", "Opus 5.6", "claude-opus-5-6", "opus", 4.0, 20.0, 5.0, 0.20);
+    BAJO("Bajo", "Haiku 5.5", "claude-haiku-5-5", "haiku", "medium", 0.10, 0.50, 0.125, 0.01),
+    MEDIO("Medio", "Sonnet 5.6", "claude-sonnet-5-6", "sonnet", "medium", 2.0, 10.0, 2.5, 0.10),
+    ALTO("Alto", "Opus 5.6", "claude-opus-5-6", "opus", "high", 4.0, 20.0, 5.0, 0.20);
 
     fun coste(entradaTok: Long, salidaTok: Long, escritura: Long, lectura: Long): Double =
         (entradaTok * entrada + salidaTok * salida + escritura * escrituraCache + lectura * lecturaCache) / 1e6

@@ -1,8 +1,8 @@
 {
-  "codigo": 5,
-  "nombre": "0.5",
-  "archivo": "piloto-de-edicion-0.5.apk",
-  "bytes": 30738077,
-  "sha256": "6b1dced56111d6807dc8ac6264859cc95b649786d6e4b42cae31e66cddd6732a",
-  "novedades": "El PC empieza solo al tocar Editar, pedir un cambio o Exportar. Después de actualizar, envía una vez la conexión al PC y pégala en PowerShell."
+  "codigo": 6,
+  "nombre": "0.6",
+  "archivo": "piloto-de-edicion-0.6.apk",
+  "bytes": 30756205,
+  "sha256": "5211da725f5f0e50ef2116e16f9154ab352a5b11d943c811cd19e8d37bca0282",
+  "novedades": "Edita según el tipo de vídeo, varía la música y aprovecha más CapCut Standard. Después de actualizar, envía otra vez la conexión al PC."
 }

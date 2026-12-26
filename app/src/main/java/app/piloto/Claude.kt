@@ -25,7 +25,7 @@ class Claude(private val clave: String, private val modo: Modo, private val dorm
             .put("tools", herramientas)
             .put("messages", mensajes)
             .put("cache_control", JSONObject().put("type", "ephemeral"))
-            .put("output_config", JSONObject().put("effort", "medium"))
+            .put("output_config", JSONObject().put("effort", modo.esfuerzo))
             // El servidor olvida las capturas viejas; el historial que enviamos nunca se modifica.
             .put("context_management", JSONObject().put("edits", JSONArray().put(
                 JSONObject()

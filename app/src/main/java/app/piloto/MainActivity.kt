@@ -329,13 +329,15 @@ class MainActivity : Activity() {
             return
         }
         val enviada = ajustes.ipEnviada
+        val antiguo = enviada != null && ajustes.guionEnviado != ServidorPc.huella(this)
         ordenes.addView(texto(
-            when (enviada) {
-                null -> "Falta conectar el PC. Envíate la conexión y pégala en PowerShell, en el PC. Solo se hace una vez."
-                ip -> "Al tocar Editar, pedir un cambio o Exportar, el PC empieza solo."
+            when {
+                enviada == null -> "Falta conectar el PC. Envíate la conexión y pégala en PowerShell, en el PC. Solo se hace una vez."
+                antiguo -> "Esta versión mejora el programa del PC. Envíale otra vez la conexión y pégala en PowerShell."
+                enviada == ip -> "Al tocar Editar, pedir un cambio o Exportar, el PC empieza solo."
                 else -> "El teléfono tiene otra dirección. Si el PC no responde, vuelve a enviarle la conexión."
             },
-            14f, if (enviada == ip) CLARO else AMBAR,
+            14f, if (enviada == ip && !antiguo) CLARO else AMBAR,
         ).apply { setPadding(0, dp(6), 0, dp(8)) })
         ordenes.addView(boton("Enviar al PC la conexión", false) { enviarConexion(ip) }, LinearLayout.LayoutParams(-1, -2))
     }
@@ -343,6 +345,7 @@ class MainActivity : Activity() {
     private fun enviarConexion(ip: String) {
         val orden = ServidorPc.ordenConectar(this, ajustes, ip)
         ajustes.ipEnviada = ip
+        ajustes.guionEnviado = ServidorPc.huella(this)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, orden), "Enviar al PC la conexión"))
     }
 
@@ -570,6 +573,7 @@ class MainActivity : Activity() {
         val menu = listOf<Pair<String, () -> Unit>>(
             (if (ajustes.conPc) "Cambiar la llave del PC" to ::cambiarLlave else "Cambiar gasto máximo" to ::pedirGasto),
             "Borrar las copias de la galería" to ::confirmarBorrado,
+            "Olvidar lo aprendido de CapCut" to ::confirmarOlvido,
         )
         AlertDialog.Builder(this).setTitle("Opciones").setItems(menu.map { it.first }.toTypedArray()) { _, i ->
             menu[i].second()
@@ -601,6 +605,14 @@ class MainActivity : Activity() {
             .setMessage("Se borran las copias que esta app dejó en el álbum Piloto. Tus originales no se tocan, pero los proyectos de CapCut que usen esas copias pueden quedarse sin el vídeo.")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Borrar") { _, _ -> avisar("Copias borradas: ${Medios(this).borrarCopias()}") }
+            .show()
+    }
+
+    private fun confirmarOlvido() {
+        AlertDialog.Builder(this).setTitle("¿Olvidar lo aprendido?")
+            .setMessage("La app recuerda cómo es tu CapCut y qué música usó, para acertar más y no repetirse. Si lo olvida, empieza de cero.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Olvidar") { _, _ -> Memoria.borrar(this) }
             .show()
     }
 
