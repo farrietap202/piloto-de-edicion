@@ -32,6 +32,13 @@ class MainActivity : Activity() {
     private lateinit var requisitos: LinearLayout
     private lateinit var lista: TextView
     private lateinit var encargo: EditText
+    private lateinit var cambio: EditText
+    private lateinit var seccionProyecto: LinearLayout
+    private lateinit var tituloProyecto: TextView
+    private lateinit var resumenProyecto: TextView
+    private lateinit var alternarSubtitulos: Button
+    private lateinit var subtitulos: LinearLayout
+    private lateinit var pro: LinearLayout
     private lateinit var opciones: TextView
     private lateinit var modos: LinearLayout
     private lateinit var conexiones: LinearLayout
@@ -63,6 +70,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Estado.escuchar(refrescar)
+        PilotService.instancia?.quitarAviso()
         pintar()
     }
 
@@ -119,29 +127,30 @@ class MainActivity : Activity() {
         poner(texto("Piloto de edición", 26f, CLARO).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }, 0)
         poner(texto("Elige los vídeos, di qué quieres y CapCut se maneja solo.", 15f, GRIS), 4)
 
+        seccionProyecto = crearSeccionProyecto()
+        poner(seccionProyecto, 20)
+
         requisitos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         poner(requisitos, 20)
 
-        poner(titulo("Vídeos"), 24)
+        poner(titulo("Vídeo nuevo"), 24)
         lista = texto("", 14f, GRIS)
         poner(lista, 4)
         poner(boton("Elegir vídeos", false) { elegir() }, 8)
 
         poner(titulo("Qué quieres (opcional)"), 24)
         poner(texto("Si lo dejas vacío, Claude estudia tus vídeos y decide el montaje.", 14f, GRIS), 4)
-        encargo = EditText(this).apply {
-            setText(ajustes.instrucciones)
-            hint = "Ej.: vertical de 30 s, corta los silencios, subtítulos grandes y música animada. También puedes pegar un enlace a una plantilla de CapCut."
-            setTextColor(CLARO)
-            setHintTextColor(0xFF9299A8.toInt())
-            textSize = 15f
-            gravity = Gravity.TOP
-            minLines = 4
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = fondo(PANEL, 12)
-        }
+        encargo = campo("Ej.: vertical de 30 s, corta los silencios, títulos grandes y música animada. También puedes pegar un enlace a una plantilla de CapCut.", 4, PANEL)
+        encargo.setText(ajustes.instrucciones)
         poner(encargo, 8)
+
+        poner(titulo("Subtítulos"), 24)
+        subtitulos = LinearLayout(this)
+        poner(subtitulos, 8)
+
+        poner(titulo("CapCut Pro"), 24)
+        pro = LinearLayout(this)
+        poner(pro, 8)
 
         poner(titulo("Modo de consumo"), 24)
         modos = LinearLayout(this)
@@ -160,7 +169,11 @@ class MainActivity : Activity() {
         }
         poner(opciones, 8)
 
-        editar = boton("Editar con CapCut", true) { empezar() }
+        editar = boton("Editar con CapCut", true) {
+            if (Estado.fase == Fase.EN_MARCHA) PilotService.instancia?.detener()
+            else if (videos.isEmpty()) avisar("Elige al menos un vídeo.")
+            else empezar(Pedido.Nuevo(videos.toList(), encargo.text.toString().trim(), ajustes.subtitulos))
+        }
         poner(editar, 12)
 
         estado = texto("", 15f, CLARO).apply {
@@ -176,27 +189,71 @@ class MainActivity : Activity() {
         return ScrollView(this).apply { isFillViewport = true; addView(col) }
     }
 
+    /** El proyecto que espera en CapCut: verlo, pedir cambios o exportarlo. */
+    private fun crearSeccionProyecto() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = fondo(PANEL, 14)
+        fun poner(v: View, arriba: Int) = addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(arriba) })
+        tituloProyecto = titulo("")
+        poner(tituloProyecto, 0)
+        resumenProyecto = texto("", 14f, GRIS)
+        poner(resumenProyecto, 4)
+        poner(boton("Ver en CapCut", false, OSCURO) { verEnCapCut() }, 12)
+        cambio = campo("Ej.: quita la primera frase y baja la música.", 2, OSCURO)
+        poner(cambio, 8)
+        poner(boton("Pedir este cambio", false, OSCURO) {
+            val pedido = cambio.text.toString().trim()
+            if (pedido.isEmpty()) avisar("Escribe qué quieres cambiar.") else empezar(Pedido.Cambio(pedido)) { cambio.text.clear() }
+        }, 8)
+        alternarSubtitulos = boton("", false, OSCURO) {
+            val tiene = Proyecto.leer(this@MainActivity)?.subtitulos == true
+            empezar(Pedido.Cambio(if (tiene) "Quita todos los subtítulos. Deja los títulos y lo demás igual." else "Pon subtítulos en todo lo que se diga. Deja lo demás igual."))
+        }
+        poner(alternarSubtitulos, 8)
+        poner(boton("Exportar el vídeo", true) { empezar(Pedido.Exportar) }, 8)
+    }
+
+    private fun campo(pista: String, lineas: Int, color: Int) = EditText(this).apply {
+        hint = pista
+        setTextColor(CLARO)
+        setHintTextColor(0xFF9299A8.toInt())
+        textSize = 15f
+        gravity = Gravity.TOP
+        minLines = lineas
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = fondo(color, 12)
+    }
+
     private fun pintar() {
         requisitos.removeAllViews()
         requisito(
             PilotService.paqueteCapCut(this) != null, "CapCut instalado",
-            "Instálalo y ábrelo una vez para aceptar sus condiciones", ::instalarCapCut,
+            "Instálalo y ábrelo una vez para aceptar sus condiciones", accion = ::instalarCapCut,
         )
-        requisito(servicioActivo(), "Servicio de accesibilidad", "Permite tocar la pantalla por ti", ::explicarAccesibilidad)
+        requisito(servicioActivo(), "Servicio de accesibilidad", "Permite tocar la pantalla por ti", accion = ::explicarAccesibilidad)
         requisito(checkSelfPermission(permiso()) == PackageManager.PERMISSION_GRANTED, "Acceso a los vídeos", "Elige «Permitir todo». Sirve para comprobar la exportación") {
             requestPermissions(arrayOf(permiso()), PERMISO)
         }
-        if (!ajustes.conPc) requisito(ajustes.clave != null, "Clave de API de Claude", "Se paga por uso, aparte de tu suscripción", ::pedirClave)
+        val bajando = Voz.progreso
+        requisito(
+            Voz.lista(this), "Entender lo que se dice", "Descarga única de ${Voz.MEGAS} MB. Sin ella solo distingo voz, música y silencios",
+            if (bajando == null) "Descargar" else "$bajando %",
+        ) { descargarVoz() }
+        if (!ajustes.conPc) requisito(ajustes.clave != null, "Clave de API de Claude", "Se paga por uso, aparte de tu suscripción", accion = ::pedirClave)
 
         lista.text = if (videos.isEmpty()) "Ninguno todavía" else videos.withIndex().joinToString("\n") { (i, u) -> "${i + 1}. ${nombre(u)}" }
-val marcha = Estado.fase == Fase.EN_MARCHA
+        val marcha = Estado.fase == Fase.EN_MARCHA
+        pintarProyecto(marcha)
         pintarModos(marcha)
         opciones.text = if (ajustes.conPc) "Más opciones" else String.format(Locale.ROOT, "Máximo %.2f USD por vídeo · Más opciones", ajustes.gastoMaximo)
 
         editar.text = if (marcha) "Detener" else "Editar con CapCut"
         estado.visibility = if (Estado.fase == Fase.QUIETO) View.GONE else View.VISIBLE
         val prefijo = when (Estado.fase) {
-            Fase.HECHO -> "Listo. "
+            Fase.LISTO -> "Listo para revisar. "
+            Fase.HECHO -> "Exportado. "
             Fase.FALLO -> "No se terminó. "
             else -> ""
         }
@@ -206,7 +263,22 @@ val marcha = Estado.fase == Fase.EN_MARCHA
         registro.visibility = if (Estado.fase == Fase.QUIETO || marcha) View.GONE else View.VISIBLE
     }
 
+    private fun pintarProyecto(marcha: Boolean) {
+        val p = Proyecto.leer(this)
+        seccionProyecto.visibility = if (p == null || marcha) View.GONE else View.VISIBLE
+        if (p == null) return
+        tituloProyecto.text = if (p.completo) "Tu proyecto está en CapCut" else "Proyecto a medias en CapCut"
+        resumenProyecto.text = p.resumen.ifBlank { "Pide que lo continúe, o qué cambiar." }
+        alternarSubtitulos.text = if (p.subtitulos) "Quitar subtítulos" else "Poner subtítulos"
+    }
+
     private fun pintarModos(marcha: Boolean) {
+        subtitulos.removeAllViews()
+        for (o in Subtitulos.entries) opcion(subtitulos, o.etiqueta, o.detalle, ajustes.subtitulos == o, marcha) { ajustes.subtitulos = o }
+        pro.removeAllViews()
+        opcion(pro, "No tengo", "Solo lo gratuito", !ajustes.pro, marcha) { ajustes.pro = false }
+        opcion(pro, "Tengo Pro", "Usa también lo de pago", ajustes.pro, marcha) { ajustes.pro = true }
+
         modos.removeAllViews()
         for (modo in Modo.entries) {
             opcion(modos, modo.etiqueta, modo.nombreModelo, ajustes.modo == modo, marcha) { ajustes.modo = modo }
@@ -226,7 +298,7 @@ val marcha = Estado.fase == Fase.EN_MARCHA
             return
         }
         orden("1. Solo la primera vez, o si cambia la red", "Enviar al PC la conexión", ServidorPc.ordenConectar(ajustes, ip))
-        orden("2. En cada edición, después de tocar Editar", "Enviar al PC la orden de editar", ServidorPc.ordenEditar(ajustes))
+        orden("2. En cada edición, cambio o exportación, cuando la app diga que espera al PC", "Enviar al PC la orden de trabajar", ServidorPc.ordenEditar(ajustes))
     }
 
     private fun orden(paso: String, accion: String, contenido: String) {
@@ -253,7 +325,7 @@ val marcha = Estado.fase == Fase.EN_MARCHA
         fila.addView(caja, LinearLayout.LayoutParams(0, -1, 1f).apply { if (fila.childCount > 0) marginStart = dp(8) })
     }
 
-    private fun requisito(listo: Boolean, nombre: String, detalle: String, accion: () -> Unit) {
+    private fun requisito(listo: Boolean, nombre: String, detalle: String, orden: String = "Activar", accion: () -> Unit) {
         val fila = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(52)
@@ -264,7 +336,7 @@ val marcha = Estado.fase == Fase.EN_MARCHA
         textos.addView(texto(nombre, 15f, CLARO))
         if (!listo) textos.addView(texto(detalle, 13f, GRIS))
         fila.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
-        fila.addView(texto(if (listo) "Listo" else "Activar", 14f, if (listo) GRIS else AMBAR))
+        fila.addView(texto(if (listo) "Listo" else orden, 14f, if (listo) GRIS else AMBAR))
         fila.contentDescription = "$nombre: ${if (listo) "listo" else "pendiente. $detalle"}"
         requisitos.addView(fila)
     }
@@ -273,28 +345,27 @@ val marcha = Estado.fase == Fase.EN_MARCHA
     private fun titulo(t: String) = texto(t, 17f, CLARO).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
     private fun fondo(color: Int, radio: Int) = GradientDrawable().apply { cornerRadius = dp(radio).toFloat(); setColor(color) }
 
-    private fun boton(t: String, principal: Boolean, accion: () -> Unit) = Button(this).apply {
+    private fun boton(t: String, principal: Boolean, color: Int = PANEL, accion: () -> Unit) = Button(this).apply {
         text = t
         isAllCaps = false
         textSize = 16f
         stateListAnimator = null
         minHeight = dp(50)
         setTextColor(if (principal) OSCURO else CLARO)
-        background = fondo(if (principal) AMBAR else PANEL, 12)
+        background = fondo(if (principal) AMBAR else color, 12)
         setOnClickListener { accion() }
     }
 
     // --- Acciones ---
 
-    private fun empezar() {
-        if (Estado.fase == Fase.EN_MARCHA) { PilotService.instancia?.detener(); return }
+    private fun empezar(pedido: Pedido, alEmpezar: () -> Unit = {}) {
         val falta = when {
             PilotService.paqueteCapCut(this) == null -> "Instala CapCut primero."
             !servicioActivo() -> "Activa el servicio de accesibilidad."
             checkSelfPermission(permiso()) != PackageManager.PERMISSION_GRANTED -> "Da acceso a los vídeos."
             !ajustes.conPc && ajustes.clave == null -> "Escribe tu clave de API."
             ajustes.conPc && ServidorPc.direccion() == null -> "Conecta el teléfono a la Wi-Fi."
-            videos.isEmpty() -> "Elige al menos un vídeo."
+            Voz.progreso != null -> "Espera a que acabe la descarga de voz."
             else -> null
         }
         val servicio = PilotService.instancia
@@ -303,24 +374,34 @@ val marcha = Estado.fase == Fase.EN_MARCHA
             return
         }
         ajustes.instrucciones = encargo.text.toString()
-        if (getSharedPreferences("ajustes", MODE_PRIVATE).getBoolean("avisado", false)) lanzar(servicio) else AlertDialog.Builder(this)
+        if (getSharedPreferences("ajustes", MODE_PRIVATE).getBoolean("avisado", false)) lanzar(servicio, pedido, alEmpezar) else AlertDialog.Builder(this)
             .setTitle("Antes de empezar")
             .setMessage(
                 "Mientras edita, no uses el teléfono; para pararlo, toca Detener.\n\n" +
-                    "Se envían a Claude fotogramas de tus vídeos y capturas de CapCut.\n\n" +
+                    "Se envían a Claude fotogramas de tus vídeos, la transcripción de lo que se dice y capturas de CapCut.\n\n" +
                     "Las condiciones de CapCut no permiten manejarlo con programas automáticos. Podrían limitar tu cuenta.",
             )
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Entendido, empezar") { _, _ ->
                 getSharedPreferences("ajustes", MODE_PRIVATE).edit().putBoolean("avisado", true).apply()
-                lanzar(servicio)
+                lanzar(servicio, pedido, alEmpezar)
             }
             .show()
     }
 
-    private fun lanzar(servicio: PilotService) {
-        servicio.empezar(Pedido(videos.toList(), encargo.text.toString().trim()), ajustes)
+    private fun lanzar(servicio: PilotService, pedido: Pedido, alEmpezar: () -> Unit) {
+        servicio.empezar(pedido, ajustes)
+        alEmpezar()
         pintar()
+    }
+
+    private fun verEnCapCut() {
+        val i = PilotService.paqueteCapCut(this)?.let { packageManager.getLaunchIntentForPackage(it) }
+        if (i != null) startActivity(i) else avisar("Instala CapCut primero.")
+    }
+
+    private fun descargarVoz() {
+        Voz.descargar(this) { fallo -> if (fallo != null) runOnUiThread { avisar(fallo) } }
     }
 
     private fun elegir() {

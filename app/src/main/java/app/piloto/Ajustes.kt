@@ -15,6 +15,15 @@ import javax.crypto.spec.GCMParameterSpec
 class Ajustes(context: Context) {
     private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
+    var subtitulos: Subtitulos
+        get() = Subtitulos.entries.firstOrNull { it.name == prefs.getString("subtitulos", null) } ?: Subtitulos.AUTO
+        set(v) = prefs.edit().putString("subtitulos", v.name).apply()
+
+    /** La persona dice que tiene CapCut Pro. Claude lo comprueba igualmente antes de usarlo. */
+    var pro: Boolean
+        get() = prefs.getBoolean("pro", false)
+        set(v) = prefs.edit().putBoolean("pro", v).apply()
+
     var modo: Modo
         get() = Modo.entries.firstOrNull { it.name == prefs.getString("modo", null) } ?: Modo.MEDIO
         set(v) = prefs.edit().putString("modo", v.name).apply()

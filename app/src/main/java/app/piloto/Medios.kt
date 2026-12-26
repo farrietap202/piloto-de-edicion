@@ -15,11 +15,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import java.io.IOException
 import java.nio.ByteOrder
 import java.util.Locale
-import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /** Un vídeo ya copiado a la galería, con lo que sabemos de él. */
 class Clip(val uri: Uri, val nombre: String, val segundos: Double, val ancho: Int, val alto: Int) {
@@ -109,35 +108,28 @@ class Medios(private val context: Context, private val seguir: () -> Unit = {}) 
         salida
     }
 
-    /**
-     * Tramos en silencio de al menos [MIN_SILENCIO] segundos. El umbral es relativo a la parte más
-     * alta del audio. Devuelve null si el vídeo no tiene audio que se pueda leer.
-     */
-    fun silencios(clip: Clip): List<Pair<Double, Double>>? {
-        val niveles = try { nivelesDeAudio(clip.uri) } catch (e: java.io.IOException) { null } catch (e: IllegalStateException) { null }
-        if (niveles.isNullOrEmpty()) return null
-        return Silencios.buscar(niveles, VENTANA, MIN_SILENCIO)
-    }
+    fun comprobar() = seguir()
 
-    /** Volumen en dB de cada ventana de [VENTANA] segundos. */
-    private fun nivelesDeAudio(uri: Uri): List<Double>? {
+    /**
+     * Entrega a [oir] el audio del vídeo por trozos, en mono y a [FRECUENCIA]. Devuelve false si no
+     * tiene audio que se pueda leer.
+     */
+    fun audio(uri: Uri, oir: (FloatArray) -> Unit): Boolean {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
             extractor.setDataSource(context, uri, null)
             val pista = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return null
+            } ?: return false
             val formato = extractor.getTrackFormat(pista)
             extractor.selectTrack(pista)
             codec = MediaCodec.createDecoderByType(formato.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(formato, null, null, 0)
             codec.start()
 
-            val niveles = ArrayList<Double>()
-            var porVentana = muestrasPorVentana(formato)
-            var suma = 0.0
-            var cuenta = 0
+            var canales = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var filtro = Remuestreador(formato.getInteger(MediaFormat.KEY_SAMPLE_RATE))
             var finEntrada = false
             val info = MediaCodec.BufferInfo()
             var vueltas = 0
@@ -161,31 +153,30 @@ class Medios(private val context: Context, private val seguir: () -> Unit = {}) 
                     val f = codec.outputFormat
                     if (f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                         f.getInteger(MediaFormat.KEY_PCM_ENCODING) != AudioFormat.ENCODING_PCM_16BIT
-                    ) return null
-                    porVentana = muestrasPorVentana(f)
+                    ) return false
+                    canales = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    filtro = Remuestreador(f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
                 } else if (o >= 0) {
                     val pcm = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                    while (pcm.hasRemaining()) {
-                        val v = pcm.get() / 32768.0
-                        suma += v * v
-                        if (++cuenta == porVentana) {
-                            niveles.add(20 * log10(sqrt(suma / cuenta) + 1e-6))
-                            suma = 0.0
-                            cuenta = 0
-                        }
+                    val mono = FloatArray(pcm.remaining() / canales) {
+                        var suma = 0
+                        repeat(canales) { suma += pcm.get() }
+                        suma / (32768f * canales)
                     }
                     codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return niveles
+                    if (mono.isNotEmpty()) filtro.pasar(mono).takeIf { it.isNotEmpty() }?.let(oir)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true
                 }
             }
+        } catch (e: IOException) {
+            return false
+        } catch (e: MediaCodec.CodecException) {
+            return false
         } finally {
             codec?.release()
             extractor.release()
         }
     }
-
-    private fun muestrasPorVentana(f: MediaFormat) =
-        (f.getInteger(MediaFormat.KEY_SAMPLE_RATE) * f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) * VENTANA).toInt()
 
     /** El vídeo más nuevo de la galería creado desde [desde] (segundos Unix) que no sea una copia nuestra. */
     fun exportadoDesde(desde: Long, paqueteCapCut: String): Uri? {
@@ -216,27 +207,6 @@ class Medios(private val context: Context, private val seguir: () -> Unit = {}) 
     companion object {
         const val ALBUM = "Piloto"
         private const val LAMINA = 1176
-        private const val VENTANA = 0.1
-        private const val MIN_SILENCIO = 0.6
         private val COLECCION: Uri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    }
-}
-
-object Silencios {
-    fun buscar(niveles: List<Double>, ventana: Double, minimo: Double): List<Pair<Double, Double>> {
-        val alto = niveles.sorted()[(niveles.size * 0.95).toInt().coerceAtMost(niveles.size - 1)]
-        if (alto < -55) return listOf(0.0 to niveles.size * ventana) // Todo está en silencio.
-        val umbral = max(alto - 26, -55.0)
-        val salida = ArrayList<Pair<Double, Double>>()
-        var inicio = -1
-        for (i in 0..niveles.size) {
-            val callado = i < niveles.size && niveles[i] < umbral
-            if (callado && inicio < 0) inicio = i
-            if (!callado && inicio >= 0) {
-                if ((i - inicio) * ventana >= minimo - 1e-9) salida.add(inicio * ventana to i * ventana)
-                inicio = -1
-            }
-        }
-        return salida
     }
 }

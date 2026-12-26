@@ -1,8 +1,8 @@
 # Piloto de edición
 
-App de Android que edita vídeos sola manejando la app CapCut del teléfono. Claude estudia tus vídeos, decide el montaje, toca la pantalla de CapCut y deja el resultado en la galería.
+App de Android que edita vídeos sola manejando la app CapCut del teléfono. Claude estudia tus vídeos, decide el montaje, toca la pantalla de CapCut y deja el proyecto listo para que lo revises. Solo exporta cuando se lo pides.
 
-**Descarga:** [`apk/piloto-de-edicion-0.2.apk`](apk/piloto-de-edicion-0.2.apk)
+**Descarga:** [`apk/piloto-de-edicion-0.3.apk`](apk/piloto-de-edicion-0.3.apk)
 
 > **Estado:** probada en un Android 12 emulado con un CapCut simulado. Falta probarla con el CapCut real.
 
@@ -18,11 +18,12 @@ La app no pide tu cuenta de Claude porque [Anthropic no permite](https://code.cl
 ## Instalar
 
 1. Abre CapCut a mano una vez y acepta sus condiciones.
-2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.2.apk`.
-   Si tenías la versión 0.1, se actualiza encima.
+2. Descarga el APK en el teléfono y ábrelo. Si Android no deja instalarlo, usa un PC: `adb install piloto-de-edicion-0.3.apk`.
+   Si tenías una versión anterior, se actualiza encima.
 3. En la app, completa los puntos marcados con ○:
    - **Servicio de accesibilidad.** Si aparece «Ajuste restringido», abre la ficha de la app, toca los tres puntos y elige «Permitir ajustes restringidos». Con la Protección avanzada de Android 17 activada no funciona.
    - **Acceso a los vídeos.** Elige «Permitir todo».
+   - **Entender lo que se dice.** Descarga una sola vez el modelo de voz (102 MB). Es opcional, pero sin él la app solo distingue voz, música y silencios.
 
 ## Usar tu suscripción (con PC)
 
@@ -30,7 +31,7 @@ El teléfono y el PC deben estar en la misma Wi-Fi, y que sea de confianza: la c
 
 1. Instala Claude Code en el PC, ábrelo una vez e inicia sesión con tu cuenta.
 2. En la app, toca **Enviar al PC la conexión**, mándate el texto y pégalo en la terminal del PC. Solo se hace una vez, o si cambia la dirección del teléfono. La primera línea puede avisar de que no había nada que borrar.
-3. En cada edición: elige los vídeos, toca **Editar con CapCut**, espera a «Esperando a Claude en tu PC» y pega en la terminal la orden de **Enviar al PC la orden de editar**.
+3. En cada edición, cambio o exportación: tócalo en la app, espera a «Esperando a Claude en tu PC» y pega en la terminal la orden de **Enviar al PC la orden de trabajar**.
 
 La orden de conexión contiene la llave de tu teléfono; no la compartas. Se cambia en «Más opciones».
 
@@ -42,19 +43,34 @@ La orden de conexión contiene la llave de tu teléfono; no la compartas. Se cam
 | Medio | Sonnet 5.6 | Uso normal |
 | Alto | Opus 5.6 | Ediciones largas o delicadas |
 
+## Editar, revisar y exportar
+
+1. Elige los vídeos, escribe lo que quieras (o nada) y toca **Editar con CapCut**.
+2. Cuando acaba, el proyecto queda abierto en CapCut sin exportar. Míralo ahí y toca lo que quieras a mano. El aviso de arriba se cierra con la ✕.
+3. Vuelve a Piloto de edición para:
+   - **Pedir este cambio:** escribe qué cambiar y lo hace sobre el mismo proyecto, las veces que quieras.
+   - **Poner o quitar subtítulos** con un botón.
+   - **Exportar el vídeo.** También puedes exportarlo tú desde CapCut.
+
+La app recuerda solo el último proyecto y lo busca como el más reciente de CapCut. Si abres o creas otro entre medias, vuelve antes al que quieras cambiar.
+
 ## Qué hace
 
 - **Con instrucciones:** haz tu pedido con tus palabras o pega un enlace a una plantilla de CapCut.
-- **Sin instrucciones:** mira fotogramas, detecta silencios, deduce qué tipo de vídeo es y decide formato, cortes, textos, música y color.
-- Puede usar cualquier función que aparezca en la pantalla de CapCut, salvo las de pago.
-- Antes de empezar fija un plan, y al final revisa el vídeo exportado y lo corrige si hace falta.
+- **Sin instrucciones:** estudia lo que se ve y lo que se oye, deduce qué tipo de vídeo es y decide formato, cortes, textos, música y color.
+- **Oye tus vídeos:** transcribe lo que se dice con el segundo de cada palabra, y detecta silencios, sonidos (música, risas, aplausos…), el pulso de la música y los momentos más fuertes. Entiende español, inglés, francés, alemán, italiano, polaco, croata, ruso, ucraniano y bielorruso.
+- **Subtítulos:** automáticos si alguien habla, siempre o nunca.
+- **CapCut Pro:** si marcas que lo tienes, comprueba que la suscripción está activa y usa también esas funciones. Si no puede confirmarlo, sigue con las gratuitas y te lo dice. Nunca compra ni empieza pruebas.
+- Puede usar cualquier función que aparezca en la pantalla de CapCut.
 - **Detener** lo para en cualquier momento.
 
 ## Límites y privacidad
 
 - Solo ve y toca CapCut y los avisos de permisos del sistema.
 - Tiene orden de no comprar, no publicar y no tocar otros proyectos.
-- Envía a Claude fotogramas de tus vídeos y capturas de CapCut. El sonido no sale del teléfono: Claude no oye la música ni las voces.
+- Envía a Claude fotogramas de tus vídeos, la transcripción y capturas de CapCut. El sonido se analiza en el teléfono y no sale de él.
+- La transcripción se equivoca a veces, sobre todo en nombres y en la primera palabra de una frase.
+- No oye la música que añade desde la biblioteca de CapCut hasta que se exporta. Entonces escucha el resultado y te avisa si tapa la voz.
 - Las [condiciones de CapCut](https://www.capcut.com/clause/terms-of-service) prohíben manejarlo con programas automáticos. Podrían limitar tu cuenta.
 
 ## Si algo falla
@@ -64,3 +80,12 @@ Toca **Compartir registro**. Contiene los pasos y los textos que mostraba CapCut
 ## Compilar
 
 Con el SDK de Android 36: `./gradlew :app:assembleDebug`. La versión de depuración usa un servidor de API simulado en `10.0.2.2:8099`; para usarla de verdad, compila `:app:assembleRelease` con las variables `PILOTO_KEYSTORE` y `PILOTO_KEYSTORE_PASS`.
+
+Las pruebas de audio se ejecutan con `./gradlew :app:testDebugUnitTest`.
+
+## Componentes de terceros
+
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) y ONNX Runtime (MIT).
+- Modelo de voz [FastConformer multilingüe de NVIDIA NeMo](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_multilingual_fastconformer_hybrid_large_pc), con las condiciones de NVIDIA NGC, en la conversión de sherpa-onnx. Se descarga aparte.
+- Detección de voz [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) y de sonidos [CED](https://huggingface.co/mispeech/ced-tiny). La ficha de los modelos CED indica Apache 2.0 y el código de su repositorio es GPL 3.0; revísalo antes de distribuir la app.
+- Apache Commons Compress (Apache 2.0).

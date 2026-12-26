@@ -8,10 +8,26 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
 
-/** Lo que la persona pide: vídeos originales e instrucciones. */
-data class Pedido(val videos: List<Uri>, val instrucciones: String)
+/** Lo que la persona pide. */
+sealed interface Pedido {
+    /** Montar un proyecto nuevo y dejarlo sin exportar. */
+    data class Nuevo(val videos: List<Uri>, val instrucciones: String, val subtitulos: Subtitulos) : Pedido
 
-enum class Fase { QUIETO, EN_MARCHA, HECHO, FALLO, DETENIDO }
+    /** Tocar algo del proyecto que ya está en CapCut. */
+    data class Cambio(val texto: String) : Pedido
+
+    /** Guardar en la galería el proyecto tal como está. */
+    data object Exportar : Pedido
+}
+
+enum class Subtitulos(val etiqueta: String, val detalle: String, val orden: String) {
+    AUTO("Automáticos", "Si alguien habla", "Subtítulos: ponlos si alguien habla."),
+    SI("Con", "Siempre", "Subtítulos: la persona los quiere. Ponlos en todo lo que se diga."),
+    NO("Sin", "Nunca", "Subtítulos: la persona no los quiere. No los pongas."),
+}
+
+/** LISTO: el proyecto espera en CapCut a que la persona lo revise. HECHO: el vídeo está exportado. */
+enum class Fase { QUIETO, EN_MARCHA, LISTO, HECHO, FALLO, DETENIDO }
 
 /** Estado del trabajo en curso, visible desde la pantalla principal. */
 object Estado {
@@ -31,7 +47,7 @@ object Estado {
         synchronized(lineas) { lineas.clear() }
         gastado = 0.0
         resultado = null
-        cambiar(Fase.EN_MARCHA, "Preparando los vídeos")
+        cambiar(Fase.EN_MARCHA, "Preparando")
     }
 
     fun cambiar(nueva: Fase, texto: String, video: Uri? = null) {
@@ -43,8 +59,11 @@ object Estado {
     fun anotar(texto: String) {
         mensaje = texto
         detalle(texto)
-        principal.post { oyentes.forEach { it() } }
+        avisar()
     }
+
+    /** Pide a las pantallas que se vuelvan a pintar. */
+    fun avisar() { principal.post { oyentes.forEach { it() } } }
 
     /** Solo al registro, sin cambiar el mensaje visible. */
     fun detalle(texto: String) {

@@ -58,6 +58,11 @@ class PilotService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
+    override fun onDestroy() {
+        if (instancia === this) instancia = null
+        super.onDestroy()
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -71,14 +76,22 @@ class PilotService : AccessibilityService() {
         capcut = paqueteCapCut(this) ?: return
         parar = false
         Estado.empezar()
-        mostrarPanel()
+        quitarPanel()
+        try {
+            mostrarPanel("Detener") { detener() }
+        } catch (e: WindowManager.BadTokenException) {
+            // Android puede dejar el servicio activado en Ajustes pero desconectado de verdad.
+            instancia = null
+            Estado.cambiar(Fase.FALLO, "El servicio de accesibilidad se ha parado. Desactívalo y vuelve a activarlo.")
+            return
+        }
         hilo = thread(name = "piloto") {
             try {
-                val editor = Editor(this, pedido)
+                val editor = Editor(this, pedido, ajustes.pro)
                 val c = if (ajustes.conPc) ServidorPc(this, editor, ajustes) else Agente(this, editor, ajustes)
                 conductor = c
                 val hecho = c.trabajar()
-                Estado.cambiar(Fase.HECHO, hecho.resumen, hecho.video)
+                Estado.cambiar(if (hecho.video == null) Fase.LISTO else Fase.HECHO, hecho.resumen, hecho.video)
             } catch (e: InterruptedException) {
                 Estado.cambiar(Fase.DETENIDO, "Detenido. El proyecto a medias sigue en CapCut.")
             } catch (e: FalloVisible) {
@@ -89,7 +102,8 @@ class PilotService : AccessibilityService() {
             } finally {
                 conductor = null
                 principal.post { quitarPanel() }
-                volverALaApp()
+                // Con el proyecto listo, la persona se queda en CapCut para verlo.
+                if (Estado.fase == Fase.LISTO) principal.post { mostrarPanel("Cambiar o exportar") { quitarPanel(); volverALaApp() } } else volverALaApp()
             }
         }
     }
@@ -273,9 +287,9 @@ class PilotService : AccessibilityService() {
         return if (n.isEditable && n.isVisibleToUser) hijos + n else hijos
     }
 
-    // --- Panel flotante con el progreso y el botón de detener ---
+    // --- Panel flotante: progreso mientras trabaja y aviso cuando el proyecto espera revisión ---
 
-    private fun mostrarPanel() {
+    private fun mostrarPanel(accion: String, alTocar: () -> Unit) {
         if (panel != null) return
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
@@ -285,15 +299,17 @@ class PilotService : AccessibilityService() {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             maxWidth = dp(190)
-            text = Estado.mensaje
+            text = if (Estado.fase == Fase.LISTO) "✕  Listo. Revísalo aquí" else Estado.mensaje
         }
+        // El aviso de revisar tapa parte de CapCut: se cierra tocando el texto.
+        if (Estado.fase == Fase.LISTO) texto.setOnClickListener { quitarPanel() }
         val boton = TextView(this).apply {
-            text = "Detener"
+            text = accion
             setTextColor(0xFF14161B.toInt())
             textSize = 13f
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(0xFFFFB454.toInt()) }
-            setOnClickListener { this@PilotService.detener() }
+            setOnClickListener { alTocar() }
         }
         val caja = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -304,15 +320,18 @@ class PilotService : AccessibilityService() {
         }
         val p = WindowManager.LayoutParams(
             -2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (Estado.fase == Fase.EN_MARCHA) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0),
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(36) }
         gestor().addView(caja, p)
         panel = caja
         textoPanel = texto
         ajustesPanel = p
-        Estado.escuchar(alCambiarEstado)
+        if (Estado.fase == Fase.EN_MARCHA) Estado.escuchar(alCambiarEstado)
     }
+
+    /** La persona ya está en la app: el aviso de revisar sobra. */
+    fun quitarAviso() { if (Estado.fase != Fase.EN_MARCHA) quitarPanel() }
 
     private fun quitarPanel() {
         Estado.dejar(alCambiarEstado)

@@ -111,10 +111,10 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             if (!abierto) return Resultado(JSONArray().put(JSONObject().put("type", "text").put("text", "Llama primero a $ENCARGO.")), error = true)
             return editor.usar(nombre, d, mirar = true)
         }
-        val c = JSONArray().put(JSONObject().put("type", "text").put("text", Editor.SISTEMA))
+        val c = JSONArray().put(JSONObject().put("type", "text").put("text", editor.sistema))
         for (i in 0 until encargo.length()) c.put(encargo.get(i))
         if (!abierto) {
-            Estado.anotar("Claude está estudiando tus vídeos")
+            Estado.anotar("Claude está estudiando el encargo")
             val pantalla = editor.abrir()
             abierto = true
             for (i in 0 until pantalla.length()) c.put(pantalla.get(i))
@@ -134,7 +134,7 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
     private fun herramientas(): JSONArray {
         val salida = JSONArray().put(
             JSONObject().put("name", ENCARGO)
-                .put("description", "Llámala primero. Devuelve las normas de trabajo, los vídeos de la persona, lo que pide y la pantalla de CapCut.")
+                .put("description", "Llámala primero. Devuelve las normas de trabajo, el material, lo que pide la persona y la pantalla de CapCut. Vuelve a llamarla si la persona dice que hay un encargo nuevo.")
                 .put("inputSchema", JSONObject().put("type", "object").put("properties", JSONObject())),
         )
         for (i in 0 until Editor.HERRAMIENTAS.length()) {
@@ -237,8 +237,8 @@ class ServidorPc(private val s: PilotService, private val editor: Editor, privat
             "claude mcp remove piloto --scope user\n" +
                 "claude mcp add --transport http --scope user piloto http://$ip:$PUERTO/mcp --header \"Authorization: Bearer ${a.llavePc}\""
 
-        /** Se escribe en cada edición. */
+        /** Se escribe en cada edición, cambio o exportación. */
         fun ordenEditar(a: Ajustes) =
-            "claude \"Edita el vídeo de mi teléfono con piloto\" --model ${a.modo.alias} --allowedTools mcp__piloto"
+            "claude \"Haz el encargo que hay en mi teléfono con piloto\" --model ${a.modo.alias} --allowedTools mcp__piloto"
     }
 }

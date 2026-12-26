@@ -1,4 +1,15 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        // sherpa-onnx solo publica su biblioteca de Android en GitHub.
+        ivy("https://github.com/k2-fsa/sherpa-onnx/releases/download") {
+            patternLayout { artifact("v[revision]/[module]-[revision].[ext]") }
+            metadataSources { artifact() }
+            content { includeGroup("k2-fsa") }
+        }
+    }
+}
 rootProject.name = "piloto"
 include(":app")

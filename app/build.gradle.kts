@@ -10,8 +10,9 @@ android {
         applicationId = "app.piloto"
         minSdk = 30
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
@@ -27,6 +28,7 @@ android {
     }
     buildTypes {
         debug {
+            ndk { abiFilters += "x86_64" }
             // Solo para pruebas: servidor simulado en la máquina que ejecuta el emulador.
             buildConfigField("String", "API_BASE", "\"http://10.0.2.2:8099\"")
         }
@@ -36,9 +38,19 @@ android {
             if (System.getenv("PILOTO_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
+    packaging {
+        // Solo se usa la interfaz de Kotlin. Comprimidas, las bibliotecas dejan el APK en la mitad.
+        jniLibs { excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so"); useLegacyPackaging = true }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
 kotlin { jvmToolchain(21); compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+dependencies {
+    implementation("k2-fsa:sherpa-onnx:2.0.4@aar")
+    implementation("org.apache.commons:commons-compress:1.28.0")
+    testImplementation("junit:junit:4.13.2")
+}

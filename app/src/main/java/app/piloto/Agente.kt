@@ -20,7 +20,7 @@ class Agente(private val s: PilotService, private val editor: Editor, private va
         var sinHerramienta = 0
         for (paso in 1..MAX_PASOS) {
             s.comprobar()
-            val r = claude.enviar(Editor.SISTEMA, Editor.HERRAMIENTAS, mensajes)
+            val r = claude.enviar(editor.sistema, Editor.HERRAMIENTAS, mensajes)
             Estado.gastado += r.coste
             s.comprobar()
             if (r.parada == "refusal") throw FalloVisible("Claude no quiso continuar con esta edición.")
